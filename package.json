@@ -1,0 +1,10 @@
+{
+  "name": "katana-vs-giants",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Katana vs Giants playable web game with room-code co-op",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}
