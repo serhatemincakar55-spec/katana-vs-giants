@@ -2,11 +2,11 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Katana vs Giants</title>
 <meta name="claude:search" content="A first-person 3D action game: fight waves of giants, goblins and demons with a katana and leap very high. Works with mouse and keyboard or touch controls on phones and tablets.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="icon" href="data:,">
 <style>
 :root{box-sizing:border-box;color-scheme:dark;--ink:#171a35;--bone:#eee6d3;--red:#c8283c}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--bone);font-family:'Shippori Mincho B1',serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--bone);font-family:'Shippori Mincho B1',serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
 canvas{display:block;position:fixed;inset:0}
 #hud,#menu,#touch,#flash{position:fixed;inset:0}
 #hud,#flash{pointer-events:none}
@@ -118,7 +118,7 @@ if(t<=0)return rest;if(t<.32)return blend(rest,up,ease(t/.32));if(t<.38)return u
 if(t<.57){const k=Math.pow((t-.38)/.19,1.8),bez=f=>{const c=m[f].clone().multiplyScalar(2).addScaledVector(a[f],-.5).addScaledVector(b[f],-.5);return a[f].clone().multiplyScalar((1-k)*(1-k)).addScaledVector(c,2*k*(1-k)).addScaledVector(b[f],k*k)};return frame(bez('p'),bez('d'),edge)}
 if(t<.74){const k=(t-.57)/.17;end.p.y-=Math.sin(k*19)*.012*(1-k);return end}return blend(end,rest,ease((t-.74)/.26))}
 // monsters
-const mp={active:false,isHost:false,started:false,room:'',localId:'',hostId:'',players:new Map(),sendAttack:()=>{}};
+const mp={active:false,isHost:false,started:false,spawned:false,spawnPoint:{x:0,z:0},room:'',localId:'',hostId:'',players:new Map(),sendAttack:()=>{}};
 let monsterCounter=0;
 const TYPES={goblin:{s:.8,hp:3,v:7.2,dmg:11,c:0x6d8248,pts:10,turn:8,react:.4},demon:{s:1.45,hp:7,v:6.4,dmg:20,c:0x5a151c,pts:25,turn:3.2,react:.55},giant:{s:3.4,hp:22,v:5.5,dmg:38,c:0x5d5650,pts:100,turn:.9,react:.75},boss:{boss:1,name:'Oni Lord',s:5,hp:90,v:5,dmg:45,c:0x4a1014,pts:1000,turn:1.1,react:.85},frost:{boss:1,frost:1,name:'Frost Warden',s:4.6,hp:100,v:4.8,dmg:35,c:0x7fa6c4,pts:1500,turn:1,react:.85},reaper:{boss:1,blink:1,name:'Shadow Reaper',s:3.8,hp:85,v:5.6,dmg:40,c:0x2a1840,pts:2000,turn:1.6,react:.75},blood:{boss:1,leech:1,name:'Blood Fiend',s:5.4,hp:130,v:4.8,dmg:42,c:0x8c1018,pts:2500,turn:.9,react:.9}};
 let mons=[],bits=[];
@@ -267,7 +267,7 @@ if(wave%5==0){const kind=['boss','titan','frost','reaper','blood'][(wave/5-1)%5]
  if(kind=='titan'){makeTitan();say('The Titan wakes. Get behind it!');beep(45,2);return}
  add(kind,1);const m=mons[mons.length-1];m.hp=m.max=(m.t.hp+wave*3)*(mp.active?4:1);add('goblin',3);say(m.t.name+' comes!');beep(60,1.2)}
 else{say('Wave '+wave);add('goblin',Math.min(2+wave,6));add('demon',Math.min(wave-1,4));add('giant',Math.min(Math.ceil(wave/2),3))}}
-function reset(){mons.forEach(m=>S.remove(m.o));mons=[];monsterCounter=0;clearTitan();powers={};news='';waves.forEach(w=>S.remove(w.m));waves=[];cast=null;slam=0;slow=0;buff.ice=buff.leech=0;KEYS.forEach(k=>cool[k]=0);debris.forEach(q=>drop(q.g));debris=[];spurts=[];pools.forEach(q=>S.remove(q.m));pools=[];hp=100;score=0;wave=0;y=vy=jumps=swing=yaw=pitch=kickX=kickZ=0;cling=null;pos.set(0,0,0);newWave()}
+function reset(){mons.forEach(m=>S.remove(m.o));mons=[];monsterCounter=0;clearTitan();powers={};news='';waves.forEach(w=>S.remove(w.m));waves=[];cast=null;slam=0;slow=0;buff.ice=buff.leech=0;KEYS.forEach(k=>cool[k]=0);debris.forEach(q=>drop(q.g));debris=[];spurts=[];pools.forEach(q=>S.remove(q.m));pools=[];hp=100;score=0;wave=0;y=vy=jumps=swing=yaw=pitch=kickX=kickZ=0;cling=null;pos.set(mp.spawnPoint.x,0,mp.spawnPoint.z);newWave()}
 function lock(){if(touch)return;const el=R.domElement;try{const p=el.requestPointerLock({unadjustedMovement:true});p&&p.catch(()=>{try{const q=el.requestPointerLock();q&&q.catch(()=>{})}catch(e){}})}catch(e){}}
 let over=true;
 function go(){if(run)return;stickId=lookId=null;move.x=move.y=0;$('knob').style.transform='';queued=false;$('play').blur();try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
@@ -292,6 +292,8 @@ addEventListener('keydown',e=>{if(e.repeat)return;if(e.code=='KeyQ')use('dash');
 for(const k of['air','stomp','ice','dash','leech']){const b=document.createElement('button');b.id='p_'+k;b.style.display='none';b.onpointerdown=e=>{e.stopPropagation();e.preventDefault();if(e.pointerType=='touch')touch=true;use(k)};$('pw').appendChild(b)}
 // pointers: mouse, stick, look
 let stickId=null,lookId=null,lx,ly;
+for(const gesture of['gesturestart','gesturechange','gestureend'])document.addEventListener(gesture,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 const cv=R.domElement;
 function stick(e){const r=$('stick').getBoundingClientRect();let x=(e.clientX-r.left-60)/50,z=(e.clientY-r.top-60)/50;const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}move.x=x;move.y=z;$('knob').style.transform=`translate(${x*40}px,${z*40}px)`}
 addEventListener('pointerdown',e=>{if(!run)return;
@@ -430,13 +432,13 @@ function applyRemoteAttack(s){if(!mp.active||!mp.isHost||!run||!s||![s.x,s.y,s.z
 window.katanaBridge={
  get isHost(){return mp.isHost},
  get localId(){return mp.localId},
- setOnline(data){mp.active=!!data;if(!data){mp.isHost=false;mp.started=false;mp.room='';mp.localId='';mp.hostId='';mp.players.clear();updateAvatars([]);return}over=true;run=false;mp.room=data.room;mp.localId=data.playerId;mp.hostId=data.hostId;mp.isHost=mp.localId===mp.hostId;mp.started=!!data.started;mp.players.clear();(data.players||[]).forEach(p=>mp.players.set(p.id,p))},
- setLobby(data){if(!mp.active)return;mp.hostId=data.hostId;mp.isHost=mp.localId===mp.hostId;mp.started=!!data.started;mp.players.clear();(data.players||[]).forEach(p=>mp.players.set(p.id,p));updateAvatars([...mp.players.values()])},
+ setOnline(data){mp.active=!!data;if(!data){mp.isHost=false;mp.started=false;mp.spawned=false;mp.spawnPoint={x:0,z:0};mp.room='';mp.localId='';mp.hostId='';mp.players.clear();updateAvatars([]);return}over=true;run=false;mp.room=data.room;mp.localId=data.playerId;mp.hostId=data.hostId;mp.isHost=mp.localId===mp.hostId;mp.spawned=mp.isHost;mp.spawnPoint={x:0,z:0};mp.started=!!data.started;mp.players.clear();(data.players||[]).forEach(p=>mp.players.set(p.id,p))},
+ setLobby(data){if(!mp.active)return;mp.hostId=data.hostId;mp.isHost=mp.localId===mp.hostId;mp.started=!!data.started;mp.players.clear();(data.players||[]).forEach(p=>mp.players.set(p.id,p));if(!mp.spawned&&!mp.isHost&&!run){const spots=[[1.8,0],[0,1.8],[-1.8,0],[0,-1.8]],index=Math.max(0,(data.players||[]).findIndex(p=>p.id===mp.localId)-1),spot=spots[index%spots.length];mp.spawnPoint={x:spot[0],z:spot[1]};mp.spawned=true}updateAvatars([...mp.players.values()])},
  player(p){if(!mp.active||!p||!p.id)return;mp.players.set(p.id,p);updateAvatars([...mp.players.values()])},
  playerState,
  sendAttack(fn){mp.sendAttack=fn},
  snapshot(){const local=playerState();const players=[...mp.players.values()].filter(p=>p.id!==mp.localId).map(p=>({...local,...p,x:Number.isFinite(p.x)?p.x:0,y:Number.isFinite(p.y)?p.y:0,z:Number.isFinite(p.z)?p.z:0,yaw:Number.isFinite(p.yaw)?p.yaw:0,pitch:Number.isFinite(p.pitch)?p.pitch:0,hp:Number.isFinite(p.hp)?p.hp:100})).concat(local);return{running:run,wave:wave||0,score:score||0,hp:hp||0,players,monsters:mons.map(m=>({id:String(m.netId??m.id),type:m.type,x:m.o.position.x,z:m.o.position.z,yaw:m.o.rotation.y,hp:m.hp,max:m.max,wind:m.wind,ice:m.ice})),titan:colo?{x:colo.g.position.x,z:colo.g.position.z,yaw:colo.g.rotation.y,hp:colo.hp,on:colo.on,h:colo.h,to:colo.to,time:colo.time,die:colo.die}:null,powers:Object.keys(powers)}},
- applySnapshot(state){if(!mp.active||mp.isHost||!state)return;wave=state.wave;score=state.score;hp=state.hp;state.players?.forEach(p=>{if(p.id!==mp.localId)mp.players.set(p.id,p)});updateAvatars(state.players||[]);const present=new Set();for(const f of state.monsters||[]){const id=String(f.id);present.add(id);let m=mons.find(x=>String(x.netId??x.id)===id);if(!m){spawn(f.type);m=mons[mons.length-1];m.netId=id}m.o.position.set(f.x,0,f.z);m.o.rotation.y=f.yaw;m.hp=f.hp;m.max=f.max;m.wind=f.wind||0;m.ice=f.ice||0}for(let i=mons.length-1;i>=0;i--)if(!present.has(String(mons[i].netId??mons[i].id))){S.remove(mons[i].o);mons.splice(i,1)}if(state.titan){if(!colo)makeTitan();colo.g.position.set(state.titan.x,0,state.titan.z);colo.g.rotation.y=state.titan.yaw;colo.hp=state.titan.hp;colo.on=state.titan.on;colo.h=state.titan.h;colo.to=state.titan.to;colo.time=state.titan.time;colo.die=state.titan.die}else if(colo)clearTitan();(state.powers||[]).forEach(key=>{if(!powers[key]){const title=Object.values(GIFTS).find(v=>v[0]===key)?.[1];if(title)powers[key]=title}});if(state.hp<=0&&!over){over=true;menu('You fell','Your team reached wave '+wave+' with '+score+' points.','Fight again')}else if(mp.started&&state.running===false&&run)menu('Paused','The host paused the game.','Resume');else if(mp.started&&state.running===true&&!run&&!over)go()},
+ applySnapshot(state){if(!mp.active||mp.isHost||!state)return;wave=state.wave;score=state.score;hp=state.hp;state.players?.forEach(p=>{if(p.id!==mp.localId)mp.players.set(p.id,p)});updateAvatars(state.players||[]);const present=new Set();for(const f of state.monsters||[]){const id=String(f.id);present.add(id);let m=mons.find(x=>String(x.netId??x.id)===id);if(!m){spawn(f.type);m=mons[mons.length-1];m.netId=id}m.o.position.set(f.x,0,f.z);m.o.rotation.y=f.yaw;m.hp=f.hp;m.max=f.max;m.wind=f.wind||0;m.ice=f.ice||0}for(let i=mons.length-1;i>=0;i--)if(!present.has(String(mons[i].netId??mons[i].id))){S.remove(mons[i].o);mons.splice(i,1)}if(state.titan){if(!colo)makeTitan();colo.g.position.set(state.titan.x,0,state.titan.z);colo.g.rotation.y=state.titan.yaw;colo.hp=state.titan.hp;colo.on=state.titan.on;colo.h=state.titan.h;colo.to=state.titan.to;colo.time=state.titan.time;colo.die=state.titan.die}else if(colo)clearTitan();(state.powers||[]).forEach(key=>{if(!powers[key]){const title=Object.values(GIFTS).find(v=>v[0]===key)?.[1];if(title)powers[key]=title}});if(state.hp<=0&&!over){over=true;menu('You fell','Your team reached wave '+wave+' with '+score+' points.','Fight again')}else if(mp.started&&state.running===false&&run)menu('Paused','The host paused the game.','Resume');else if(mp.started&&state.running===true&&!run){over=false;go()}},
  remoteAttack:applyRemoteAttack
 };
 requestAnimationFrame(loop);

@@ -14,9 +14,10 @@ the included `render.yaml` Blueprint and assigns the service a public HTTPS URL.
 Share that URL with players; all players must use the same service. Render's free
 service may take a short time to wake up after inactivity.
 
-The game supports up to four players per room. The room creator is the host and
-owns the shared waves and monster state. Co-op monsters have 4x health and deal
-4x damage.
+The game supports up to four players per room. Everyone joins the same arena:
+the host owns the shared waves and monsters, and players see each other in that
+map. Co-op monsters have 4x health and deal 4x damage. Pinch and browser gesture
+zoom are disabled while playing on touch devices.
 
 Controls: WASD to move, mouse to look, click to slash, Space to jump, and Shift
 to sprint. On touch screens, use the on-screen joystick and buttons.

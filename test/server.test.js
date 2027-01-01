@@ -117,6 +117,25 @@ test("room start is delivered to connected players over server-sent events", asy
     })).status, 202);
     const relayed = await readUntil(hostReader, '"type":"attack"');
     assert.match(relayed, new RegExp(guest.playerId));
+    const snapshot = {
+      running: true,
+      wave: 2,
+      score: 10,
+      hp: 90,
+      players: [
+        { id: host.playerId, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 90 },
+        { id: guest.playerId, x: 1.8, y: 0, z: 0, yaw: 0, pitch: 0, hp: 90 }
+      ],
+      monsters: [{ id: "monster-1", type: "goblin", x: 8, z: 2, yaw: 0, hp: 12, max: 12 }]
+    };
+    assert.equal((await post(`/api/rooms/${host.room}/event`, {
+      playerId: host.playerId,
+      type: "state",
+      data: snapshot
+    })).status, 202);
+    const shared = await readUntil(guestReader, '"type":"state"');
+    assert.match(shared, /"wave":2/);
+    assert.match(shared, /"monster-1"/);
   } finally {
     await hostReader.cancel();
     await guestReader.cancel();
