@@ -73,6 +73,15 @@ test("room capacity and host-only game-state publishing are enforced", async () 
     joined.push(result.data);
   }
   assert.equal((await post(`/api/rooms/${host.room}/join`, { name: "Extra" })).status, 409);
+  assert.equal((await post(`/api/rooms/${host.room}/start`, { playerId: host.playerId })).status, 409);
+  for (const player of [host, ...joined]) {
+    const response = await fetch(`${base}/api/rooms/${host.room}/status?player=${player.playerId}`);
+    assert.equal(response.status, 200);
+    assert.equal((await post(`/api/rooms/${host.room}/ready`, {
+      playerId: player.playerId,
+      ready: true
+    })).status, 200);
+  }
   assert.equal((await post(`/api/rooms/${host.room}/start`, { playerId: joined[0].playerId })).status, 403);
   assert.equal((await post(`/api/rooms/${host.room}/start`, { playerId: host.playerId })).status, 200);
 
@@ -106,6 +115,15 @@ test("room start is delivered to connected players over server-sent events", asy
   const hostReader = hostStream.body.getReader();
   const guestReader = guestStream.body.getReader();
   try {
+    assert.equal((await post(`/api/rooms/${host.room}/start`, { playerId: host.playerId })).status, 409);
+    assert.equal((await post(`/api/rooms/${host.room}/ready`, {
+      playerId: guest.playerId,
+      ready: true
+    })).status, 200);
+    assert.equal((await post(`/api/rooms/${host.room}/ready`, {
+      playerId: host.playerId,
+      ready: true
+    })).status, 200);
     assert.equal((await post(`/api/rooms/${host.room}/start`, { playerId: host.playerId })).status, 200);
     await readUntil(guestReader, '"type":"start"');
     await readUntil(hostReader, '"type":"start"');

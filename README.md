@@ -19,5 +19,8 @@ the host owns the shared waves and monsters, and players see each other in that
 map. Co-op monsters have 4x health and deal 4x damage. Pinch and browser gesture
 zoom are disabled while playing on touch devices.
 
+To start co-op, every player (including the host) joins and clicks **Ready**.
+The host can start the shared arena once everyone is online and ready.
+
 Controls: WASD to move, mouse to look, click to slash, Space to jump, and Shift
 to sprint. On touch screens, use the on-screen joystick and buttons.

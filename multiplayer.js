@@ -11,7 +11,7 @@
     <div class="online-actions"><input id="roomCode" maxlength="6" placeholder="ROOM CODE" aria-label="Room code"><button id="joinRoom">Join room</button></div>
     <p id="onlineStatus" role="status">Create a room or join a friend. Up to 4 players.</p>
     <p>Everyone in a room shares one arena, its waves, and monsters.</p>
-    <div id="roomShare" hidden><span>Room <strong id="roomLabel"></strong></span><button id="copyRoom">Copy code</button><button id="leaveRoom">Leave</button></div>
+    <div id="roomShare" hidden><span>Room <strong id="roomLabel"></strong></span><button id="readyButton">Ready</button><button id="copyRoom">Copy code</button><button id="leaveRoom">Leave</button></div>
     <div id="roomPlayers" aria-live="polite"></div>`;
   const styles = document.createElement("style");
   styles.textContent = `
@@ -41,6 +41,7 @@
   const status = document.getElementById("onlineStatus");
   const share = document.getElementById("roomShare");
   const roomLabel = document.getElementById("roomLabel");
+  const readyButton = document.getElementById("readyButton");
   const playersEl = document.getElementById("roomPlayers");
   let roomInfo = null;
   let eventSource = null;
@@ -71,13 +72,24 @@
     for (const player of players) {
       const chip = document.createElement("span");
       chip.className = "room-player";
-      chip.textContent = `${player.name}${player.id === roomInfo?.hostId ? " · host" : ""}${player.online === false ? " · reconnecting" : ""}`;
+      chip.textContent = `${player.name}${player.id === roomInfo?.hostId ? " · host" : ""}${player.online === false ? " · reconnecting" : player.ready ? " · ready" : " · not ready"}`;
       playersEl.append(chip);
       if (gameStarted) {
         const label = document.createElement("span");
         label.textContent = `${player.id === roomInfo?.hostId ? "★ " : ""}${player.name}`;
         roster.append(label);
       }
+    }
+    const localPlayer = players.find((player) => player.id === roomInfo?.playerId);
+    const allReady = players.length > 0 && players.every((player) => player.online && player.ready);
+    readyButton.textContent = localPlayer?.ready ? "Not Ready" : "Ready";
+    readyButton.disabled = gameStarted || !roomInfo;
+    play.disabled = !!roomInfo && (!bridge.isHost || !gameStarted && !allReady);
+    window.katanaCanStart = !roomInfo || gameStarted || (bridge.isHost && allReady);
+    if (roomInfo) {
+      play.textContent = bridge.isHost
+        ? gameStarted ? "Resume / Play" : allReady ? "Start Co-op" : "Waiting for everyone"
+        : gameStarted ? "Waiting for host" : "Ready up to join";
     }
   }
 
@@ -90,10 +102,9 @@
     roomLabel.textContent = roomInfo.room;
     share.hidden = false;
     renderPlayers();
-    play.textContent = bridge.isHost ? (gameStarted ? "Resume / Play" : "Start Co-op") : "Play";
     if (gameStarted && !bridge.isHost && !window.katanaGameRunning) {
       window.katanaGameRunning = true;
-      play.click();
+      bridge.startGame();
       setTimeout(() => {
         if (roomInfo?.snapshot) bridge.applySnapshot(roomInfo.snapshot);
       }, 50);
@@ -171,7 +182,6 @@
     };
     eventSource.onerror = () => setStatus("Connection interrupted; reconnecting…");
     renderPlayers();
-    play.textContent = bridge.isHost ? "Start Co-op" : "Play";
   }
 
   async function connect(action) {
@@ -196,6 +206,23 @@
 
   document.getElementById("createRoom").addEventListener("click", () => connect("create"));
   document.getElementById("joinRoom").addEventListener("click", () => connect("join"));
+  readyButton.addEventListener("click", async () => {
+    if (!roomInfo || gameStarted || readyButton.disabled) return;
+    const localPlayer = players.find((player) => player.id === roomInfo.playerId);
+    readyButton.disabled = true;
+    try {
+      const result = await request(`/api/rooms/${roomInfo.room}/ready`, {
+        playerId: roomInfo.playerId,
+        ready: !localPlayer?.ready
+      });
+      setStatus(result.ready ? "You're ready. Waiting for everyone else." : "You're not ready yet.");
+      await syncRoom();
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      renderPlayers();
+    }
+  });
   codeInput.addEventListener("input", () => {
     codeInput.value = codeInput.value.replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 6);
   });
@@ -230,6 +257,10 @@
   play.addEventListener("click", () => {
     if (!roomInfo) return;
     if (bridge.isHost && !gameStarted) {
+      if (!players.length || !players.every((player) => player.online && player.ready)) {
+        setStatus("Everyone must be online and ready before starting.");
+        return;
+      }
       gameStarted = true;
       request(`/api/rooms/${roomInfo.room}/start`, { playerId: roomInfo.playerId })
         .then(() => setStatus("Co-op game in progress."))

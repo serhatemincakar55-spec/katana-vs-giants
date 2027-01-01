@@ -39,7 +39,8 @@ function lobby(room) {
       ...player.state,
       id: player.id,
       name: player.name,
-      online: player.online
+      online: player.online,
+      ready: player.ready
     }))
   };
 }
@@ -100,7 +101,7 @@ function handleApi(req, res, url) {
         snapshot: null,
         touched: Date.now()
       };
-      const player = { id: room.hostId, name: cleanName(name), online: false, lastSeen: Date.now(), lastAttack: 0, state: null };
+      const player = { id: room.hostId, name: cleanName(name), online: false, ready: false, lastSeen: Date.now(), lastAttack: 0, state: null };
       room.players.set(player.id, player);
       rooms.set(room.code, room);
       sendJson(res, 201, { room: room.code, playerId: player.id, hostId: room.hostId, started: false });
@@ -114,7 +115,7 @@ function handleApi(req, res, url) {
       const room = getRoom(joinMatch[1]);
       if (!room) return sendJson(res, 404, { error: "Room not found" });
       if (room.players.size >= 4) return sendJson(res, 409, { error: "Room is full (maximum 4 players)" });
-      const player = { id: randomUUID(), name: cleanName(name), online: false, lastSeen: Date.now(), lastAttack: 0, state: null };
+      const player = { id: randomUUID(), name: cleanName(name), online: false, ready: false, lastSeen: Date.now(), lastAttack: 0, state: null };
       room.players.set(player.id, player);
       room.touched = Date.now();
       sendJson(res, 200, { room: room.code, playerId: player.id, hostId: room.hostId, started: room.started });
@@ -123,7 +124,7 @@ function handleApi(req, res, url) {
     return true;
   }
 
-  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6})\/(events|status|start|leave|event)$/i);
+  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6})\/(events|status|ready|start|leave|event)$/i);
   if (!roomMatch) return false;
   const room = getRoom(roomMatch[1]);
   if (!room) {
@@ -196,9 +197,20 @@ function handleApi(req, res, url) {
 
     if (roomMatch[2] === "start") {
       if (player.id !== room.hostId) return sendJson(res, 403, { error: "Only the host can start the game" });
+      if (![...room.players.values()].every((candidate) => candidate.online && candidate.ready)) {
+        return sendJson(res, 409, { error: "Everyone must be online and ready before starting" });
+      }
       room.started = true;
       send(room, "start", { hostId: room.hostId });
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (roomMatch[2] === "ready") {
+      if (room.started) return sendJson(res, 409, { error: "The game has already started" });
+      if (typeof body.ready !== "boolean") return sendJson(res, 400, { error: "Ready state must be true or false" });
+      player.ready = body.ready;
+      broadcastLobby(room);
+      return sendJson(res, 200, { ready: player.ready });
     }
 
     if (roomMatch[2] === "leave") {
