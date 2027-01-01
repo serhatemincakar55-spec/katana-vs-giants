@@ -109,6 +109,16 @@ test("room start is delivered to connected players over server-sent events", asy
     assert.equal((await post(`/api/rooms/${host.room}/start`, { playerId: host.playerId })).status, 200);
     await readUntil(guestReader, '"type":"start"');
     await readUntil(hostReader, '"type":"start"');
+    assert.equal((await post(`/api/rooms/${host.room}/event`, {
+      playerId: guest.playerId,
+      type: "player",
+      data: { x: 1.8, y: 0, z: 0, yaw: 0, pitch: 0, hp: 100 }
+    })).status, 202);
+    const hostStatusResponse = await fetch(`${base}/api/rooms/${host.room}/status?player=${host.playerId}`);
+    assert.equal(hostStatusResponse.status, 200);
+    const hostStatus = await hostStatusResponse.json();
+    assert.equal(hostStatus.started, true);
+    assert.equal(hostStatus.players.find((player) => player.id === guest.playerId).x, 1.8);
     const attack = { x: 2, y: 0, z: 3, yaw: 1, pitch: 0, hp: 100 };
     assert.equal((await post(`/api/rooms/${host.room}/event`, {
       playerId: guest.playerId,
@@ -136,6 +146,11 @@ test("room start is delivered to connected players over server-sent events", asy
     const shared = await readUntil(guestReader, '"type":"state"');
     assert.match(shared, /"wave":2/);
     assert.match(shared, /"monster-1"/);
+    const guestStatusResponse = await fetch(`${base}/api/rooms/${host.room}/status?player=${guest.playerId}`);
+    assert.equal(guestStatusResponse.status, 200);
+    const guestStatus = await guestStatusResponse.json();
+    assert.equal(guestStatus.snapshot.wave, 2);
+    assert.equal(guestStatus.snapshot.monsters[0].id, "monster-1");
   } finally {
     await hostReader.cancel();
     await guestReader.cancel();

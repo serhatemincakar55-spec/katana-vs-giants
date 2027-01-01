@@ -10,6 +10,7 @@
     <div class="online-actions"><button id="createRoom">Create room</button></div>
     <div class="online-actions"><input id="roomCode" maxlength="6" placeholder="ROOM CODE" aria-label="Room code"><button id="joinRoom">Join room</button></div>
     <p id="onlineStatus" role="status">Create a room or join a friend. Up to 4 players.</p>
+    <p>Everyone in a room shares one arena, its waves, and monsters.</p>
     <div id="roomShare" hidden><span>Room <strong id="roomLabel"></strong></span><button id="copyRoom">Copy code</button><button id="leaveRoom">Leave</button></div>
     <div id="roomPlayers" aria-live="polite"></div>`;
   const styles = document.createElement("style");
@@ -46,6 +47,7 @@
   let players = [];
   let gameStarted = false;
   let busy = false;
+  let syncing = false;
 
   function setStatus(message) {
     status.textContent = message;
@@ -95,6 +97,28 @@
       setTimeout(() => {
         if (roomInfo?.snapshot) bridge.applySnapshot(roomInfo.snapshot);
       }, 50);
+    }
+  }
+
+  async function syncRoom() {
+    if (!roomInfo || syncing) return;
+    syncing = true;
+    try {
+      const response = await fetch(
+        `/api/rooms/${roomInfo.room}/status?player=${encodeURIComponent(roomInfo.playerId)}`,
+        { cache: "no-store" }
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Room sync failed");
+      const wasStarted = gameStarted;
+      roomInfo.snapshot = data.snapshot;
+      applyLobby(data);
+      if (!wasStarted && data.started) setStatus("The host started co-op.");
+      if (data.snapshot && !bridge.isHost) bridge.applySnapshot(data.snapshot);
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      syncing = false;
     }
   }
 
@@ -237,4 +261,5 @@
       }).catch((error) => setStatus(error.message));
     }
   }, 120);
+  setInterval(syncRoom, 300);
 })();

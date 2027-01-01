@@ -35,7 +35,12 @@ function lobby(room) {
   return {
     hostId: room.hostId,
     started: room.started,
-    players: [...room.players.values()].map(({ id, name, online }) => ({ id, name, online }))
+    players: [...room.players.values()].map((player) => ({
+      ...player.state,
+      id: player.id,
+      name: player.name,
+      online: player.online
+    }))
   };
 }
 
@@ -118,7 +123,7 @@ function handleApi(req, res, url) {
     return true;
   }
 
-  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6})\/(events|start|leave|event)$/i);
+  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6})\/(events|status|start|leave|event)$/i);
   if (!roomMatch) return false;
   const room = getRoom(roomMatch[1]);
   if (!room) {
@@ -162,6 +167,19 @@ function handleApi(req, res, url) {
       }
       broadcastLobby(room);
     });
+    return true;
+  }
+
+  if (req.method === "GET" && roomMatch[2] === "status") {
+    const player = room.players.get(url.searchParams.get("player"));
+    if (!player) {
+      sendJson(res, 403, { error: "Player is not in this room" });
+      return true;
+    }
+    player.online = true;
+    player.lastSeen = Date.now();
+    room.touched = Date.now();
+    sendJson(res, 200, { ...lobby(room), snapshot: room.snapshot });
     return true;
   }
 
